@@ -43,3 +43,59 @@ jobs:
 
       - name: Build image
         run: docker build --tag tetris:ci .
+
+  deploy:
+    name: Deploy to production
+    needs: docker-build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://tetris.alltrack.app
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Package application
+        run: |
+          tar -czf deploy.tgz \
+            .dockerignore app.py Caddyfile compose.yaml Dockerfile requirements.txt \
+            static templates
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload release
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_USER: ${{ vars.SERVER_USER }}
+        run: scp deploy.tgz "$SERVER_USER@$SERVER_HOST:/tmp/tetris-$GITHUB_SHA.tgz"
+
+      - name: Build and start production
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_USER: ${{ vars.SERVER_USER }}
+        run: |
+          ssh "$SERVER_USER@$SERVER_HOST" "RELEASE_SHA='$GITHUB_SHA' bash -s" <<'REMOTE'
+            set -euo pipefail
+            archive="/tmp/tetris-${RELEASE_SHA}.tgz"
+            tar -xzf "$archive" -C /opt/tetris
+            rm -f "$archive"
+            cd /opt/tetris
+            test -s .env
+            docker compose --project-name tetris config --quiet
+            docker compose --project-name tetris up -d --build --remove-orphans
+            docker image prune -f
+            docker compose --project-name tetris ps
+          REMOTE

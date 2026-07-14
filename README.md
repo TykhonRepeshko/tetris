@@ -32,15 +32,3 @@ docker compose up -d --build
 The production compose file serves the app through Caddy at
 `https://tetris.alltrack.app`. Application data and TLS certificates are kept
 in named Docker volumes.
-
-## Deployment
-
-Every push to `main` runs the tests and deploys to `/opt/tetris`. Configure
-these GitHub Actions repository secrets:
-
-- `SERVER_HOST`: server IP address
-- `SERVER_USER`: SSH user (currently `root`)
-- `SSH_PRIVATE_KEY`: private deployment key
-
-The server must have Docker Engine with the Compose plugin installed and an
-`/opt/tetris/.env` file containing a strong `SECRET_KEY`.

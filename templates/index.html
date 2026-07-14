@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block body_class %}home-page{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Классическая аркада в браузере</p>
+  <h1>Собирай линии.<br><span>Ставь рекорды.</span></h1>
+  <p>Полноценный Тетрис с аккаунтами, личной историей и таблицей лидеров.</p>
+  {% if g.user %}
+    <a class="button continue-button" href="{{ url_for('game') }}">Продолжить игру</a>
+  {% else %}
+    <a class="button" href="{{ url_for('register') }}">Начать играть</a>
+  {% endif %}
+</section>
+{% endblock %}

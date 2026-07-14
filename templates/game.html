@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Игра — Tetris{% endblock %}
+{% block body_class %}game-page{% endblock %}
+{% block content %}
+<div class="game-layout">
+  <aside class="score-panel">
+    <div class="panel-card"><span>Очки</span><strong id="score">0</strong></div>
+  </aside>
+  <section class="game-board-wrap">
+    <canvas id="board" width="300" height="600" aria-label="Игровое поле"></canvas>
+    <div id="overlay" class="overlay">
+      <h2 id="overlay-title">Готовы?</h2>
+      <button id="start-button" class="button">Начать игру</button>
+    </div>
+  </section>
+  <aside class="game-panel">
+    <div class="panel-card"><span>Линии</span><strong id="lines">0</strong></div>
+    <div class="panel-card"><span>Уровень</span><strong id="level">1</strong></div>
+    <div class="panel-card next"><span>Следующая</span><canvas id="next" width="120" height="120"></canvas></div>
+    <div class="controls">
+      <h3>Управление</h3>
+      <p><kbd>←</kbd><kbd>→</kbd> движение</p>
+      <p><kbd>↑</kbd> поворот</p>
+      <p><kbd>↓</kbd> ускорение</p>
+      <p><kbd>Space</kbd> сбросить</p>
+      <p><kbd>P</kbd> пауза</p>
+    </div>
+  </aside>
+</div>
+<script src="{{ url_for('static', filename='js/tetris.js') }}"></script>
+{% endblock %}

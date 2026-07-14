@@ -1,0 +1,264 @@
+"use strict";
+
+// The board is 10 blocks wide and 20 blocks tall, just like classic Tetris.
+const COLS = 10;
+const ROWS = 20;
+const BLOCK = 30;
+const COLORS = [null, "#35d9ff", "#ffd84a", "#9a72ff", "#59e66f", "#ff5578", "#4d83ff", "#ff9b42"];
+const SHAPES = {
+  I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O: [[2,2],[2,2]],
+  T: [[0,3,0],[3,3,3],[0,0,0]],
+  S: [[0,4,4],[4,4,0],[0,0,0]],
+  Z: [[5,5,0],[0,5,5],[0,0,0]],
+  J: [[6,0,0],[6,6,6],[0,0,0]],
+  L: [[0,0,7],[7,7,7],[0,0,0]],
+};
+
+const canvas = document.querySelector("#board");
+const context = canvas.getContext("2d");
+const nextContext = document.querySelector("#next").getContext("2d");
+const overlay = document.querySelector("#overlay");
+const title = document.querySelector("#overlay-title");
+const startButton = document.querySelector("#start-button");
+const scoreElement = document.querySelector("#score");
+const linesElement = document.querySelector("#lines");
+const levelElement = document.querySelector("#level");
+
+let board, piece, nextPiece, bag, score, lines, level;
+let lastTime = 0;
+let dropCounter = 0;
+let running = false;
+let paused = false;
+let clearingLines = false;
+let clearingRows = [];
+let clearingStartedAt = 0;
+let animationId = null;
+
+function emptyBoard() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+}
+
+// A shuffled bag guarantees that all seven pieces appear before any repeats.
+function refillBag() {
+  bag = Object.keys(SHAPES);
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+}
+
+function takePiece() {
+  if (!bag || bag.length === 0) refillBag();
+  const matrix = SHAPES[bag.pop()].map(row => [...row]);
+  return { matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: -1 };
+}
+
+function collides(testPiece, offsetX = 0, offsetY = 0, matrix = testPiece.matrix) {
+  for (let y = 0; y < matrix.length; y++) {
+    for (let x = 0; x < matrix[y].length; x++) {
+      if (!matrix[y][x]) continue;
+      const boardX = testPiece.x + x + offsetX;
+      const boardY = testPiece.y + y + offsetY;
+      if (boardX < 0 || boardX >= COLS || boardY >= ROWS) return true;
+      if (boardY >= 0 && board[boardY][boardX]) return true;
+    }
+  }
+  return false;
+}
+
+function mergePiece() {
+  piece.matrix.forEach((row, y) => row.forEach((value, x) => {
+    if (value && piece.y + y >= 0) board[piece.y + y][piece.x + x] = value;
+  }));
+}
+
+function clearLines() {
+  return board.reduce((rows, row, index) => {
+    if (row.every(Boolean)) rows.push(index);
+    return rows;
+  }, []);
+}
+
+function lockPiece() {
+  mergePiece();
+  clearingRows = clearLines();
+
+  if (clearingRows.length) {
+    // Freeze the piece briefly while completed rows flash on the board.
+    clearingLines = true;
+    clearingStartedAt = performance.now();
+    setTimeout(removeCompletedLines, 520);
+    return;
+  }
+
+  spawnNextPiece();
+}
+
+function removeCompletedLines() {
+  const cleared = clearingRows.length;
+  board = board.filter((_, index) => !clearingRows.includes(index));
+  while (board.length < ROWS) board.unshift(Array(COLS).fill(0));
+
+  // Standard scoring gives a much larger reward for clearing four lines.
+  score += [0, 100, 300, 500, 800][cleared] * level;
+  lines += cleared;
+  level = Math.floor(lines / 10) + 1;
+  clearingRows = [];
+  clearingLines = false;
+  updateStats();
+  spawnNextPiece();
+}
+
+function spawnNextPiece() {
+  piece = nextPiece;
+  nextPiece = takePiece();
+  drawNext();
+  if (collides(piece)) finishGame();
+}
+
+function moveDown(manual = false) {
+  if (!collides(piece, 0, 1)) {
+    piece.y++;
+    if (manual) score++;
+  } else {
+    lockPiece();
+  }
+  dropCounter = 0;
+  updateStats();
+}
+
+function rotate() {
+  const rotated = piece.matrix[0].map((_, i) => piece.matrix.map(row => row[i]).reverse());
+  // Try small horizontal wall kicks so rotations work next to a wall.
+  for (const kick of [0, -1, 1, -2, 2]) {
+    if (!collides(piece, kick, 0, rotated)) {
+      piece.x += kick;
+      piece.matrix = rotated;
+      return;
+    }
+  }
+}
+
+function hardDrop() {
+  let distance = 0;
+  while (!collides(piece, 0, 1)) { piece.y++; distance++; }
+  score += distance * 2;
+  lockPiece();
+  updateStats();
+}
+
+function drawBlock(target, x, y, colorIndex, size = BLOCK) {
+  target.fillStyle = COLORS[colorIndex];
+  target.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+  target.fillStyle = "#ffffff33";
+  target.fillRect(x * size + 3, y * size + 3, size - 6, 3);
+}
+
+function draw() {
+  context.fillStyle = "#080b14";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "#171b2b";
+  for (let x = 0; x <= COLS; x++) { context.beginPath(); context.moveTo(x*BLOCK,0); context.lineTo(x*BLOCK,canvas.height); context.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { context.beginPath(); context.moveTo(0,y*BLOCK); context.lineTo(canvas.width,y*BLOCK); context.stroke(); }
+  board.forEach((row, y) => row.forEach((value, x) => value && drawBlock(context, x, y, value)));
+  // Show one clear blink before removing completed rows.
+  const blinkTime = performance.now() - clearingStartedAt;
+  const blinkIsVisible = blinkTime < 150 || blinkTime >= 300;
+  if (blinkIsVisible) {
+    clearingRows.forEach(y => {
+      context.fillStyle = "#ffffffd9";
+      context.fillRect(0, y * BLOCK + 3, canvas.width, BLOCK - 6);
+    });
+  }
+  piece.matrix.forEach((row, y) => row.forEach((value, x) => {
+    if (value && piece.y + y >= 0) drawBlock(context, piece.x + x, piece.y + y, value);
+  }));
+}
+
+function drawNext() {
+  nextContext.clearRect(0, 0, 120, 120);
+  const size = 24;
+  const offsetX = (5 - nextPiece.matrix[0].length) / 2;
+  const offsetY = (5 - nextPiece.matrix.length) / 2;
+  nextPiece.matrix.forEach((row, y) => row.forEach((value, x) => {
+    if (value) drawBlock(nextContext, x + offsetX, y + offsetY, value, size);
+  }));
+}
+
+function updateStats() {
+  scoreElement.textContent = score;
+  linesElement.textContent = lines;
+  levelElement.textContent = level;
+}
+
+function gameLoop(time = 0) {
+  if (!running) return;
+  const delta = time - lastTime;
+  lastTime = time;
+  if (!paused) {
+    dropCounter += delta;
+    const dropInterval = Math.max(90, 700 - (level - 1) * 65);
+    if (dropCounter > dropInterval && !clearingLines) moveDown();
+    draw();
+  }
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  if (animationId) cancelAnimationFrame(animationId);
+  board = emptyBoard(); bag = []; score = 0; lines = 0; level = 1;
+  clearingLines = false; clearingRows = []; clearingStartedAt = 0;
+  piece = takePiece(); nextPiece = takePiece();
+  running = true; paused = false; lastTime = performance.now(); dropCounter = 0;
+  overlay.classList.add("hidden");
+  updateStats(); drawNext(); draw();
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+async function finishGame() {
+  running = false;
+  cancelAnimationFrame(animationId);
+  title.textContent = `Игра окончена — ${score} очков`;
+  startButton.textContent = "Сыграть ещё";
+  overlay.classList.remove("hidden");
+  try {
+    await fetch("/api/scores", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ score, lines, level }),
+    });
+  } catch (error) {
+    console.error("Could not save the score:", error);
+  }
+}
+
+document.addEventListener("keydown", event => {
+  if (!running || clearingLines) return;
+  if (event.code === "KeyP") {
+    paused = !paused;
+    title.textContent = "Пауза";
+    overlay.classList.toggle("hidden", !paused);
+    startButton.style.display = paused ? "none" : "block";
+    return;
+  }
+  if (paused) return;
+  if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp","Space"].includes(event.code)) event.preventDefault();
+  if (event.code === "ArrowLeft" && !collides(piece, -1)) piece.x--;
+  if (event.code === "ArrowRight" && !collides(piece, 1)) piece.x++;
+  if (event.code === "ArrowDown") moveDown(true);
+  if (event.code === "ArrowUp") rotate();
+  if (event.code === "Space") hardDrop();
+  draw();
+});
+
+// Clicking the dark pause overlay resumes the current game.
+overlay.addEventListener("click", event => {
+  if (paused && event.target !== startButton) {
+    paused = false;
+    overlay.classList.add("hidden");
+    startButton.style.display = "block";
+    lastTime = performance.now();
+  }
+});
+startButton.addEventListener("click", startGame);

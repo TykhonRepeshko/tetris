@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tetris{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <nav class="nav">
+    <a class="brand" href="{{ url_for('index') }}">TETRIS</a>
+    <div class="nav-links">
+      <a href="{{ url_for('leaderboard') }}">Рейтинг</a>
+      {% if g.user %}
+        <a href="{{ url_for('game') }}">Играть</a>
+        <a href="{{ url_for('profile') }}">{{ g.user['username'] }}</a>
+        <form action="{{ url_for('logout') }}" method="post"><button class="link-button">Выйти</button></form>
+      {% else %}
+        <a href="{{ url_for('login') }}">Войти</a>
+        <a class="nav-action" href="{{ url_for('register') }}">Регистрация</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <main class="container">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

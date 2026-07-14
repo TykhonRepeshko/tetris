@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Регистрация — Tetris{% endblock %}
+{% block content %}
+<form class="auth-card" method="post">
+  <h1>Создать аккаунт</h1>
+  <label>Имя пользователя<input name="username" minlength="3" maxlength="24" required autofocus></label>
+  <label>Пароль<input type="password" name="password" minlength="6" required></label>
+  <label>Повторите пароль<input type="password" name="confirm" minlength="6" required></label>
+  <button class="button" type="submit">Зарегистрироваться</button>
+  <p>Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
+</form>
+{% endblock %}
+

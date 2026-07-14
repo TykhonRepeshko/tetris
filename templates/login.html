@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Вход — Tetris{% endblock %}
+{% block content %}
+<form class="auth-card" method="post">
+  <h1>С возвращением</h1>
+  <label>Имя пользователя<input name="username" required autofocus></label>
+  <label>Пароль<input type="password" name="password" required></label>
+  <button class="button" type="submit">Войти</button>
+  <p>Нет аккаунта? <a href="{{ url_for('register') }}">Регистрация</a></p>
+</form>
+{% endblock %}
+

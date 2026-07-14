@@ -33,6 +33,12 @@ The production compose file serves the app through Caddy at
 `https://tetris.alltrack.app`. Application data and TLS certificates are kept
 in named Docker volumes.
 
+The current Caddy configuration also accepts plain HTTP from the Cloudflare
+proxy because the zone uses Flexible SSL. This leaves the Cloudflare-to-origin
+connection unencrypted. Switch Cloudflare to Full (strict), then remove the
+temporary `auto_https disable_redirects` option and explicit `http://` site
+address from `Caddyfile`.
+
 ## CI/CD
 
 Pushes and pull requests targeting `main` run the Python test suite and verify

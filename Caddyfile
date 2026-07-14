@@ -1,4 +1,11 @@
-tetris.alltrack.app {
+{
+    # Temporary compatibility for a Cloudflare zone using Flexible SSL.
+    # Remove this option and the explicit http:// address after switching
+    # Cloudflare to Full (strict).
+    auto_https disable_redirects
+}
+
+https://tetris.alltrack.app, http://tetris.alltrack.app {
     encode zstd gzip
     reverse_proxy app:8000
 

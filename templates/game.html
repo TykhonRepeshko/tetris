@@ -1,29 +1,29 @@
 {% extends 'base.html' %}
-{% block title %}Игра — Tetris{% endblock %}
+{% block title %}Play — Tetris{% endblock %}
 {% block body_class %}game-page{% endblock %}
 {% block content %}
 <div class="game-layout">
   <aside class="score-panel">
-    <div class="panel-card"><span>Очки</span><strong id="score">0</strong></div>
+    <div class="panel-card"><span>Score</span><strong id="score">0</strong></div>
   </aside>
   <section class="game-board-wrap">
-    <canvas id="board" width="300" height="600" aria-label="Игровое поле"></canvas>
+    <canvas id="board" width="300" height="600" aria-label="Tetris board"></canvas>
     <div id="overlay" class="overlay">
-      <h2 id="overlay-title">Готовы?</h2>
-      <button id="start-button" class="button">Начать игру</button>
+      <h2 id="overlay-title">Ready?</h2>
+      <button id="start-button" class="button">Start game</button>
     </div>
   </section>
   <aside class="game-panel">
-    <div class="panel-card"><span>Линии</span><strong id="lines">0</strong></div>
-    <div class="panel-card"><span>Уровень</span><strong id="level">1</strong></div>
-    <div class="panel-card next"><span>Следующая</span><canvas id="next" width="120" height="120"></canvas></div>
+    <div class="panel-card"><span>Lines</span><strong id="lines">0</strong></div>
+    <div class="panel-card"><span>Level</span><strong id="level">1</strong></div>
+    <div class="panel-card next"><span>Next</span><canvas id="next" width="120" height="120"></canvas></div>
     <div class="controls">
-      <h3>Управление</h3>
-      <p><kbd>←</kbd><kbd>→</kbd> движение</p>
-      <p><kbd>↑</kbd> поворот</p>
-      <p><kbd>↓</kbd> ускорение</p>
-      <p><kbd>Space</kbd> сбросить</p>
-      <p><kbd>P</kbd> пауза</p>
+      <h3>Controls</h3>
+      <p><kbd>←</kbd><kbd>→</kbd> move</p>
+      <p><kbd>↑</kbd> rotate</p>
+      <p><kbd>↓</kbd> soft drop</p>
+      <p><kbd>Space</kbd> hard drop</p>
+      <p><kbd>P</kbd> pause</p>
     </div>
   </aside>
 </div>

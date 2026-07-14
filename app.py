@@ -88,7 +88,7 @@ def create_app(test_config=None):
         @wraps(view)
         def wrapped_view(**kwargs):
             if g.user is None:
-                flash("Сначала войдите в аккаунт.", "error")
+                flash("Please sign in first.", "error")
                 return redirect(url_for("login"))
             return view(**kwargs)
 
@@ -116,13 +116,13 @@ def create_app(test_config=None):
             error = None
 
             if len(username) < 3 or len(username) > 24:
-                error = "Имя должно содержать от 3 до 24 символов."
+                error = "Username must be between 3 and 24 characters."
             elif not username.replace("_", "").isalnum():
-                error = "Используйте в имени только буквы, цифры и _."
+                error = "Use only letters, numbers, and underscores in your username."
             elif len(password) < 6:
-                error = "Пароль должен содержать минимум 6 символов."
+                error = "Password must be at least 6 characters long."
             elif password != confirm:
-                error = "Пароли не совпадают."
+                error = "Passwords do not match."
 
             if error is None:
                 try:
@@ -133,9 +133,9 @@ def create_app(test_config=None):
                     )
                     database.commit()
                 except sqlite3.IntegrityError:
-                    error = "Такое имя уже занято."
+                    error = "That username is already taken."
                 else:
-                    flash("Аккаунт создан. Теперь войдите.", "success")
+                    flash("Account created. You can now sign in.", "success")
                     return redirect(url_for("login"))
 
             flash(error, "error")
@@ -155,7 +155,7 @@ def create_app(test_config=None):
             ).fetchone()
 
             if user is None or not check_password_hash(user["password_hash"], password):
-                flash("Неверное имя пользователя или пароль.", "error")
+                flash("Incorrect username or password.", "error")
             else:
                 # Clear old session data before starting a new login session.
                 session.clear()
@@ -184,11 +184,11 @@ def create_app(test_config=None):
             lines = int(data["lines"])
             level = int(data["level"])
         except (KeyError, TypeError, ValueError):
-            return jsonify(error="Некорректные данные результата."), 400
+            return jsonify(error="Invalid score data."), 400
 
         # These limits reject broken or obviously forged requests.
         if not (0 <= score <= 10_000_000 and 0 <= lines <= 10_000 and 1 <= level <= 1_000):
-            return jsonify(error="Результат находится вне допустимого диапазона."), 400
+            return jsonify(error="The score is outside the allowed range."), 400
 
         database = get_db()
         database.execute(

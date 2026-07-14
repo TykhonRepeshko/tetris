@@ -10,14 +10,14 @@
   <nav class="nav">
     <a class="brand" href="{{ url_for('index') }}">TETRIS</a>
     <div class="nav-links">
-      <a href="{{ url_for('leaderboard') }}">Рейтинг</a>
+      <a href="{{ url_for('leaderboard') }}">Leaderboard</a>
       {% if g.user %}
-        <a href="{{ url_for('game') }}">Играть</a>
+        <a href="{{ url_for('game') }}">Play</a>
         <a href="{{ url_for('profile') }}">{{ g.user['username'] }}</a>
-        <form action="{{ url_for('logout') }}" method="post"><button class="link-button">Выйти</button></form>
+        <form action="{{ url_for('logout') }}" method="post"><button class="link-button">Sign out</button></form>
       {% else %}
-        <a href="{{ url_for('login') }}">Войти</a>
-        <a class="nav-action" href="{{ url_for('register') }}">Регистрация</a>
+        <a href="{{ url_for('login') }}">Sign in</a>
+        <a class="nav-action" href="{{ url_for('register') }}">Register</a>
       {% endif %}
     </div>
   </nav>

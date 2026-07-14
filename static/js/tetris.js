@@ -219,8 +219,8 @@ function startGame() {
 async function finishGame() {
   running = false;
   cancelAnimationFrame(animationId);
-  title.textContent = `Игра окончена — ${score} очков`;
-  startButton.textContent = "Сыграть ещё";
+  title.textContent = `Game over — ${score} points`;
+  startButton.textContent = "Play again";
   overlay.classList.remove("hidden");
   try {
     await fetch("/api/scores", {
@@ -237,7 +237,7 @@ document.addEventListener("keydown", event => {
   if (!running || clearingLines) return;
   if (event.code === "KeyP") {
     paused = !paused;
-    title.textContent = "Пауза";
+    title.textContent = "Paused";
     overlay.classList.toggle("hidden", !paused);
     startButton.style.display = paused ? "none" : "block";
     return;

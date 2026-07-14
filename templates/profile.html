@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}Профиль — Tetris{% endblock %}
+{% block title %}Profile — Tetris{% endblock %}
 {% block content %}
 <section class="table-card">
-  <h1>Результаты {{ g.user['username'] }}</h1>
-  <table><thead><tr><th>Очки</th><th>Линии</th><th>Уровень</th><th>Дата</th></tr></thead>
-  <tbody>{% for item in scores %}<tr><td>{{ item['score'] }}</td><td>{{ item['lines'] }}</td><td>{{ item['level'] }}</td><td>{{ item['created_at'] }}</td></tr>{% else %}<tr><td colspan="4">Сыграйте первую партию.</td></tr>{% endfor %}</tbody></table>
+  <h1>{{ g.user['username'] }}'s scores</h1>
+  <table><thead><tr><th>Score</th><th>Lines</th><th>Level</th><th>Date</th></tr></thead>
+  <tbody>{% for item in scores %}<tr><td>{{ item['score'] }}</td><td>{{ item['lines'] }}</td><td>{{ item['level'] }}</td><td>{{ item['created_at'] }}</td></tr>{% else %}<tr><td colspan="4">Play your first game.</td></tr>{% endfor %}</tbody></table>
 </section>
 {% endblock %}

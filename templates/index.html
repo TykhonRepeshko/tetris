@@ -2,13 +2,13 @@
 {% block body_class %}home-page{% endblock %}
 {% block content %}
 <section class="hero">
-  <p class="eyebrow">Классическая аркада в браузере</p>
-  <h1>Собирай линии.<br><span>Ставь рекорды.</span></h1>
-  <p>Полноценный Тетрис с аккаунтами, личной историей и таблицей лидеров.</p>
+  <p class="eyebrow">The classic arcade game in your browser</p>
+  <h1>Clear lines.<br><span>Set new records.</span></h1>
+  <p>Classic Tetris with player accounts, personal score history, and a global leaderboard.</p>
   {% if g.user %}
-    <a class="button continue-button" href="{{ url_for('game') }}">Продолжить игру</a>
+    <a class="button continue-button" href="{{ url_for('game') }}">Continue playing</a>
   {% else %}
-    <a class="button" href="{{ url_for('register') }}">Начать играть</a>
+    <a class="button" href="{{ url_for('register') }}">Start playing</a>
   {% endif %}
 </section>
 {% endblock %}

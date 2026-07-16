@@ -33,8 +33,9 @@ def create_app(test_config=None):
     def get_db():
         """Open one database connection per request."""
         if "db" not in g:
-            g.db = sqlite3.connect(app.config["DATABASE"])
+            g.db = sqlite3.connect(app.config["DATABASE"], timeout=10)
             g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
         return g.db
 
     @app.teardown_appcontext
@@ -65,8 +66,15 @@ def create_app(test_config=None):
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users (id)
             );
+
+            CREATE INDEX IF NOT EXISTS idx_scores_user_score
+            ON scores (user_id, score DESC, created_at DESC);
+
+            CREATE INDEX IF NOT EXISTS idx_scores_score
+            ON scores (score DESC, lines DESC);
             """
         )
+        database.execute("PRAGMA journal_mode = WAL")
         database.commit()
 
     with app.app_context():
@@ -93,6 +101,32 @@ def create_app(test_config=None):
             return view(**kwargs)
 
         return wrapped_view
+
+    def parse_score(data):
+        """Return validated game statistics or None."""
+        try:
+            score = int(data["score"])
+            lines = int(data["lines"])
+            level = int(data["level"])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+        if not (
+            0 <= score <= 10_000_000
+            and 0 <= lines <= 10_000
+            and 1 <= level <= 1_000
+        ):
+            return None
+        return score, lines, level
+
+    def save_pending_score(database, user_id, pending_score):
+        """Attach a guest game's result to a newly authenticated account."""
+        validated = parse_score(pending_score or {})
+        if validated is not None:
+            database.execute(
+                "INSERT INTO scores (user_id, score, lines, level) VALUES (?, ?, ?, ?)",
+                (user_id, *validated),
+            )
 
     @app.route("/")
     def index():
@@ -135,8 +169,16 @@ def create_app(test_config=None):
                 except sqlite3.IntegrityError:
                     error = "That username is already taken."
                 else:
-                    flash("Account created. You can now sign in.", "success")
-                    return redirect(url_for("login"))
+                    user_id = database.execute(
+                        "SELECT id FROM users WHERE username = ?", (username,)
+                    ).fetchone()["id"]
+                    pending_score = session.get("pending_score")
+                    save_pending_score(database, user_id, pending_score)
+                    database.commit()
+                    session.clear()
+                    session["user_id"] = user_id
+                    flash("Account created. You are now signed in.", "success")
+                    return redirect(url_for("game"))
 
             flash(error, "error")
 
@@ -158,6 +200,10 @@ def create_app(test_config=None):
                 flash("Incorrect username or password.", "error")
             else:
                 # Clear old session data before starting a new login session.
+                pending_score = session.get("pending_score")
+                database = get_db()
+                save_pending_score(database, user["id"], pending_score)
+                database.commit()
                 session.clear()
                 session["user_id"] = user["id"]
                 return redirect(url_for("game"))
@@ -170,25 +216,46 @@ def create_app(test_config=None):
         return redirect(url_for("index"))
 
     @app.route("/game")
-    @login_required
     def game():
+        if g.user is None and session.get("guest_game_claimed"):
+            flash(
+                "Your free game is finished. Sign in or create an account to keep playing.",
+                "error",
+            )
+            return redirect(url_for("register"))
         return render_template("game.html")
 
+    @app.post("/api/game/start")
+    def start_game():
+        """Claim the single game available to an anonymous browser session."""
+        if g.user is not None:
+            return jsonify(ok=True)
+        if session.get("guest_game_claimed"):
+            return jsonify(
+                error="Sign in or create an account to keep playing.",
+                auth_required=True,
+            ), 401
+        session["guest_game_claimed"] = True
+        return jsonify(ok=True, guest=True)
+
     @app.post("/api/scores")
-    @login_required
     def save_score():
         """Validate and store the score sent after a finished game."""
         data = request.get_json(silent=True) or {}
-        try:
-            score = int(data["score"])
-            lines = int(data["lines"])
-            level = int(data["level"])
-        except (KeyError, TypeError, ValueError):
-            return jsonify(error="Invalid score data."), 400
-
-        # These limits reject broken or obviously forged requests.
-        if not (0 <= score <= 10_000_000 and 0 <= lines <= 10_000 and 1 <= level <= 1_000):
+        validated = parse_score(data)
+        if validated is None:
             return jsonify(error="The score is outside the allowed range."), 400
+        score, lines, level = validated
+
+        if g.user is None:
+            if not session.get("guest_game_claimed"):
+                return jsonify(error="Start a game first."), 403
+            session["pending_score"] = {"score": score, "lines": lines, "level": level}
+            return jsonify(
+                ok=True,
+                auth_required=True,
+                message="Sign in or create an account to keep playing.",
+            ), 401
 
         database = get_db()
         database.execute(

@@ -9,6 +9,9 @@ https://tetris.alltrack.app, http://tetris.alltrack.app {
     encode zstd gzip
     reverse_proxy app:8000
 
+    @static path /static/*
+    header @static Cache-Control "public, max-age=3600"
+
     header {
         X-Content-Type-Options nosniff
         X-Frame-Options DENY

@@ -21,6 +21,7 @@ const nextContext = document.querySelector("#next").getContext("2d");
 const overlay = document.querySelector("#overlay");
 const title = document.querySelector("#overlay-title");
 const startButton = document.querySelector("#start-button");
+const authActions = document.querySelector("#auth-actions");
 const scoreElement = document.querySelector("#score");
 const linesElement = document.querySelector("#lines");
 const levelElement = document.querySelector("#level");
@@ -34,6 +35,7 @@ let clearingLines = false;
 let clearingRows = [];
 let clearingStartedAt = 0;
 let animationId = null;
+let needsRedraw = true;
 
 function emptyBoard() {
   return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -71,6 +73,7 @@ function mergePiece() {
   piece.matrix.forEach((row, y) => row.forEach((value, x) => {
     if (value && piece.y + y >= 0) board[piece.y + y][piece.x + x] = value;
   }));
+  needsRedraw = true;
 }
 
 function clearLines() {
@@ -106,6 +109,7 @@ function removeCompletedLines() {
   level = Math.floor(lines / 10) + 1;
   clearingRows = [];
   clearingLines = false;
+  needsRedraw = true;
   updateStats();
   spawnNextPiece();
 }
@@ -113,6 +117,7 @@ function removeCompletedLines() {
 function spawnNextPiece() {
   piece = nextPiece;
   nextPiece = takePiece();
+  needsRedraw = true;
   drawNext();
   if (collides(piece)) finishGame();
 }
@@ -124,6 +129,7 @@ function moveDown(manual = false) {
   } else {
     lockPiece();
   }
+  needsRedraw = true;
   dropCounter = 0;
   updateStats();
 }
@@ -135,6 +141,7 @@ function rotate() {
     if (!collides(piece, kick, 0, rotated)) {
       piece.x += kick;
       piece.matrix = rotated;
+      needsRedraw = true;
       return;
     }
   }
@@ -145,6 +152,7 @@ function hardDrop() {
   while (!collides(piece, 0, 1)) { piece.y++; distance++; }
   score += distance * 2;
   lockPiece();
+  needsRedraw = true;
   updateStats();
 }
 
@@ -174,6 +182,7 @@ function draw() {
   piece.matrix.forEach((row, y) => row.forEach((value, x) => {
     if (value && piece.y + y >= 0) drawBlock(context, piece.x + x, piece.y + y, value);
   }));
+  needsRedraw = false;
 }
 
 function drawNext() {
@@ -200,18 +209,46 @@ function gameLoop(time = 0) {
     dropCounter += delta;
     const dropInterval = Math.max(90, 700 - (level - 1) * 65);
     if (dropCounter > dropInterval && !clearingLines) moveDown();
-    draw();
+    // Completed rows blink briefly; otherwise redraw only after a state change.
+    if (needsRedraw || clearingLines) draw();
   }
   animationId = requestAnimationFrame(gameLoop);
 }
 
-function startGame() {
+function showAuthRequired(message = "Sign in or create an account to keep playing.") {
+  running = false;
+  title.textContent = message;
+  startButton.classList.add("hidden");
+  authActions.classList.remove("hidden");
+  overlay.classList.remove("hidden");
+}
+
+async function startGame() {
+  startButton.disabled = true;
+  try {
+    const response = await fetch("/api/game/start", { method: "POST" });
+    const result = await response.json();
+    if (!response.ok) {
+      if (result.auth_required) showAuthRequired(result.error);
+      return;
+    }
+  } catch (error) {
+    title.textContent = "Could not start the game. Please try again.";
+    console.error("Could not start the game:", error);
+    return;
+  } finally {
+    startButton.disabled = false;
+  }
+
   if (animationId) cancelAnimationFrame(animationId);
   board = emptyBoard(); bag = []; score = 0; lines = 0; level = 1;
   clearingLines = false; clearingRows = []; clearingStartedAt = 0;
   piece = takePiece(); nextPiece = takePiece();
   running = true; paused = false; lastTime = performance.now(); dropCounter = 0;
+  needsRedraw = true;
   overlay.classList.add("hidden");
+  startButton.classList.remove("hidden");
+  authActions.classList.add("hidden");
   updateStats(); drawNext(); draw();
   animationId = requestAnimationFrame(gameLoop);
 }
@@ -223,11 +260,15 @@ async function finishGame() {
   startButton.textContent = "Play again";
   overlay.classList.remove("hidden");
   try {
-    await fetch("/api/scores", {
+    const response = await fetch("/api/scores", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ score, lines, level }),
     });
+    const result = await response.json();
+    if (result.auth_required) {
+      showAuthRequired(`Game over — ${score} points. Create an account or sign in to keep playing.`);
+    }
   } catch (error) {
     console.error("Could not save the score:", error);
   }
@@ -244,12 +285,26 @@ document.addEventListener("keydown", event => {
   }
   if (paused) return;
   if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp","Space"].includes(event.code)) event.preventDefault();
-  if (event.code === "ArrowLeft" && !collides(piece, -1)) piece.x--;
-  if (event.code === "ArrowRight" && !collides(piece, 1)) piece.x++;
+  if (event.code === "ArrowLeft" && !collides(piece, -1)) {
+    piece.x--;
+    needsRedraw = true;
+  }
+  if (event.code === "ArrowRight" && !collides(piece, 1)) {
+    piece.x++;
+    needsRedraw = true;
+  }
   if (event.code === "ArrowDown") moveDown(true);
   if (event.code === "ArrowUp") rotate();
   if (event.code === "Space") hardDrop();
-  draw();
+  if (needsRedraw) draw();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !running || paused) return;
+  // Ignore the time spent in another tab so the piece does not jump on return.
+  lastTime = performance.now();
+  dropCounter = 0;
+  needsRedraw = true;
 });
 
 // Clicking the dark pause overlay resumes the current game.

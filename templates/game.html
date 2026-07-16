@@ -11,6 +11,10 @@
     <div id="overlay" class="overlay">
       <h2 id="overlay-title">Ready?</h2>
       <button id="start-button" class="button">Start game</button>
+      <div id="auth-actions" class="auth-actions hidden">
+        <a class="button" href="{{ url_for('register') }}">Create account</a>
+        <a class="secondary-button" href="{{ url_for('login') }}">Sign in</a>
+      </div>
     </div>
   </section>
   <aside class="game-panel">

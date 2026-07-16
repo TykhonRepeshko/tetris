@@ -8,7 +8,7 @@
   {% if g.user %}
     <a class="button continue-button" href="{{ url_for('game') }}">Continue playing</a>
   {% else %}
-    <a class="button" href="{{ url_for('register') }}">Start playing</a>
+    <a class="button" href="{{ url_for('game') }}">Play one game for free</a>
   {% endif %}
 </section>
 {% endblock %}

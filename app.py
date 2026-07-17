@@ -74,13 +74,20 @@ def create_app(test_config=None):
             ON scores (score DESC, lines DESC);
             """
         )
-        score_columns = {
-            row["name"] for row in database.execute("PRAGMA table_info(scores)")
-        }
-        if "ghost_enabled" not in score_columns:
-            database.execute(
-                "ALTER TABLE scores ADD COLUMN ghost_enabled INTEGER NOT NULL DEFAULT 0"
-            )
+        # Gunicorn workers initialize together, so serialize schema migrations.
+        database.execute("BEGIN IMMEDIATE")
+        try:
+            score_columns = {
+                row["name"] for row in database.execute("PRAGMA table_info(scores)")
+            }
+            if "ghost_enabled" not in score_columns:
+                database.execute(
+                    "ALTER TABLE scores ADD COLUMN ghost_enabled INTEGER NOT NULL DEFAULT 0"
+                )
+            database.commit()
+        except Exception:
+            database.rollback()
+            raise
         database.execute("PRAGMA journal_mode = WAL")
         database.commit()
 

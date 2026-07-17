@@ -4,19 +4,47 @@
 {% block content %}
 <div class="game-layout">
   <aside class="score-panel">
-    <div class="panel-card"><span>Score</span><strong id="score">0</strong></div>
+    <div class="panel-card score-card"><span>Score</span><strong id="score">0</strong></div>
+    <div class="panel-card mode-card">
+      <div class="mode-heading">
+        <div><span>Game mode</span><strong id="mode-label">Classic</strong></div>
+        <label class="switch" title="Show where the current piece will land">
+          <input id="ghost-toggle" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </div>
+      <p>Ghost piece shows the landing position. The selected mode is saved with your score.</p>
+    </div>
   </aside>
-  <section class="game-board-wrap">
-    <canvas id="board" width="300" height="600" aria-label="Tetris board"></canvas>
-    <div id="overlay" class="overlay">
-      <h2 id="overlay-title">Ready?</h2>
-      <button id="start-button" class="button">Start game</button>
-      <div id="auth-actions" class="auth-actions hidden">
-        <a class="button" href="{{ url_for('register') }}">Create account</a>
-        <a class="secondary-button" href="{{ url_for('login') }}">Sign in</a>
+
+  <section class="game-center">
+    <div class="mobile-hud" aria-label="Game statistics">
+      <span>Score <strong id="mobile-score">0</strong></span>
+      <span>Lines <strong id="mobile-lines">0</strong></span>
+      <span>Level <strong id="mobile-level">1</strong></span>
+    </div>
+    <div class="game-board-wrap">
+      <canvas id="board" width="300" height="600" aria-label="Tetris board"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="overlay-title">Ready?</h2>
+        <button id="start-button" class="button">Start game</button>
+        <div id="auth-actions" class="auth-actions hidden">
+          <a class="button" href="{{ url_for('register') }}">Create account</a>
+          <a class="secondary-button" href="{{ url_for('login') }}">Sign in</a>
+        </div>
       </div>
     </div>
+
+    <div class="touch-controls" aria-label="Touch controls">
+      <button class="touch-button" data-action="left" aria-label="Move left">←</button>
+      <button class="touch-button" data-action="rotate" aria-label="Rotate piece">↻</button>
+      <button class="touch-button" data-action="right" aria-label="Move right">→</button>
+      <button class="touch-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
+      <button class="touch-button" data-action="down" aria-label="Move down">↓</button>
+      <button class="touch-button hard-drop-button" data-action="hard-drop" aria-label="Hard drop">⇊</button>
+    </div>
   </section>
+
   <aside class="game-panel">
     <div class="panel-card"><span>Lines</span><strong id="lines">0</strong></div>
     <div class="panel-card"><span>Level</span><strong id="level">1</strong></div>

@@ -3,7 +3,7 @@
 {% block content %}
 <section class="table-card">
   <h1>Leaderboard</h1>
-  <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Lines</th><th>Level</th></tr></thead>
-  <tbody>{% for item in scores %}<tr><td>{{ loop.index }}</td><td>{{ item['username'] }}</td><td>{{ item['score'] }}</td><td>{{ item['lines'] }}</td><td>{{ item['level'] }}</td></tr>{% else %}<tr><td colspan="5">No scores yet.</td></tr>{% endfor %}</tbody></table>
+  <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Lines</th><th>Level</th><th>Mode</th></tr></thead>
+  <tbody>{% for item in scores %}<tr><td>{{ loop.index }}</td><td>{{ item['username'] }}</td><td>{{ item['score'] }}</td><td>{{ item['lines'] }}</td><td>{{ item['level'] }}</td><td><span class="mode-badge {{ 'assisted' if item['ghost_enabled'] else '' }}">{{ 'Ghost on' if item['ghost_enabled'] else 'Classic' }}</span></td></tr>{% else %}<tr><td colspan="6">No scores yet.</td></tr>{% endfor %}</tbody></table>
 </section>
 {% endblock %}

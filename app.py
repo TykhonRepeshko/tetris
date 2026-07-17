@@ -74,6 +74,13 @@ def create_app(test_config=None):
             ON scores (score DESC, lines DESC);
             """
         )
+        score_columns = {
+            row["name"] for row in database.execute("PRAGMA table_info(scores)")
+        }
+        if "ghost_enabled" not in score_columns:
+            database.execute(
+                "ALTER TABLE scores ADD COLUMN ghost_enabled INTEGER NOT NULL DEFAULT 0"
+            )
         database.execute("PRAGMA journal_mode = WAL")
         database.commit()
 
@@ -117,14 +124,19 @@ def create_app(test_config=None):
             and 1 <= level <= 1_000
         ):
             return None
-        return score, lines, level
+        ghost_enabled = data.get("ghost_enabled", False)
+        if not isinstance(ghost_enabled, bool):
+            return None
+        return score, lines, level, int(ghost_enabled)
 
     def save_pending_score(database, user_id, pending_score):
         """Attach a guest game's result to a newly authenticated account."""
         validated = parse_score(pending_score or {})
         if validated is not None:
             database.execute(
-                "INSERT INTO scores (user_id, score, lines, level) VALUES (?, ?, ?, ?)",
+                """INSERT INTO scores
+                   (user_id, score, lines, level, ghost_enabled)
+                   VALUES (?, ?, ?, ?, ?)""",
                 (user_id, *validated),
             )
 
@@ -245,12 +257,17 @@ def create_app(test_config=None):
         validated = parse_score(data)
         if validated is None:
             return jsonify(error="The score is outside the allowed range."), 400
-        score, lines, level = validated
+        score, lines, level, ghost_enabled = validated
 
         if g.user is None:
             if not session.get("guest_game_claimed"):
                 return jsonify(error="Start a game first."), 403
-            session["pending_score"] = {"score": score, "lines": lines, "level": level}
+            session["pending_score"] = {
+                "score": score,
+                "lines": lines,
+                "level": level,
+                "ghost_enabled": bool(ghost_enabled),
+            }
             return jsonify(
                 ok=True,
                 auth_required=True,
@@ -259,8 +276,10 @@ def create_app(test_config=None):
 
         database = get_db()
         database.execute(
-            "INSERT INTO scores (user_id, score, lines, level) VALUES (?, ?, ?, ?)",
-            (g.user["id"], score, lines, level),
+            """INSERT INTO scores
+               (user_id, score, lines, level, ghost_enabled)
+               VALUES (?, ?, ?, ?, ?)""",
+            (g.user["id"], score, lines, level, ghost_enabled),
         )
         database.commit()
         return jsonify(ok=True)
@@ -269,10 +288,18 @@ def create_app(test_config=None):
     def leaderboard():
         scores = get_db().execute(
             """
-            SELECT users.username, MAX(scores.score) AS score,
-                   MAX(scores.lines) AS lines, MAX(scores.level) AS level
-            FROM scores JOIN users ON users.id = scores.user_id
-            GROUP BY users.id, users.username
+            WITH ranked_scores AS (
+                SELECT users.username, scores.score, scores.lines, scores.level,
+                       scores.ghost_enabled,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY users.id
+                           ORDER BY scores.score DESC, scores.lines DESC,
+                                    scores.created_at DESC
+                       ) AS position
+                FROM scores JOIN users ON users.id = scores.user_id
+            )
+            SELECT username, score, lines, level, ghost_enabled
+            FROM ranked_scores WHERE position = 1
             ORDER BY score DESC, lines DESC
             LIMIT 20
             """
@@ -284,7 +311,7 @@ def create_app(test_config=None):
     def profile():
         scores = get_db().execute(
             """
-            SELECT score, lines, level, created_at FROM scores
+            SELECT score, lines, level, ghost_enabled, created_at FROM scores
             WHERE user_id = ? ORDER BY score DESC, created_at DESC LIMIT 20
             """,
             (g.user["id"],),

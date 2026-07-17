@@ -25,6 +25,12 @@ const authActions = document.querySelector("#auth-actions");
 const scoreElement = document.querySelector("#score");
 const linesElement = document.querySelector("#lines");
 const levelElement = document.querySelector("#level");
+const mobileScoreElement = document.querySelector("#mobile-score");
+const mobileLinesElement = document.querySelector("#mobile-lines");
+const mobileLevelElement = document.querySelector("#mobile-level");
+const ghostToggle = document.querySelector("#ghost-toggle");
+const modeLabel = document.querySelector("#mode-label");
+const touchButtons = document.querySelectorAll(".touch-button");
 
 let board, piece, nextPiece, bag, score, lines, level;
 let lastTime = 0;
@@ -36,6 +42,7 @@ let clearingRows = [];
 let clearingStartedAt = 0;
 let animationId = null;
 let needsRedraw = true;
+let ghostEnabled = false;
 
 function emptyBoard() {
   return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -163,6 +170,30 @@ function drawBlock(target, x, y, colorIndex, size = BLOCK) {
   target.fillRect(x * size + 3, y * size + 3, size - 6, 3);
 }
 
+function ghostYPosition() {
+  // Move an imaginary copy down until the next row would cause a collision.
+  let landingY = piece.y;
+  while (!collides({ ...piece, y: landingY }, 0, 1)) landingY++;
+  return landingY;
+}
+
+function drawGhost() {
+  const landingY = ghostYPosition();
+  if (landingY === piece.y) return;
+  // Draw the same matrix at the calculated landing row with low opacity.
+  context.save();
+  context.globalAlpha = 0.35;
+  context.strokeStyle = COLORS[piece.matrix.flat().find(Boolean)];
+  context.lineWidth = 2;
+  piece.matrix.forEach((row, y) => row.forEach((value, x) => {
+    if (!value || landingY + y < 0) return;
+    context.fillStyle = COLORS[value];
+    context.fillRect((piece.x + x) * BLOCK + 6, (landingY + y) * BLOCK + 6, BLOCK - 12, BLOCK - 12);
+    context.strokeRect((piece.x + x) * BLOCK + 3, (landingY + y) * BLOCK + 3, BLOCK - 6, BLOCK - 6);
+  }));
+  context.restore();
+}
+
 function draw() {
   context.fillStyle = "#080b14";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -179,6 +210,7 @@ function draw() {
       context.fillRect(0, y * BLOCK + 3, canvas.width, BLOCK - 6);
     });
   }
+  if (ghostEnabled && !clearingLines) drawGhost();
   piece.matrix.forEach((row, y) => row.forEach((value, x) => {
     if (value && piece.y + y >= 0) drawBlock(context, piece.x + x, piece.y + y, value);
   }));
@@ -199,6 +231,9 @@ function updateStats() {
   scoreElement.textContent = score;
   linesElement.textContent = lines;
   levelElement.textContent = level;
+  mobileScoreElement.textContent = score;
+  mobileLinesElement.textContent = lines;
+  mobileLevelElement.textContent = level;
 }
 
 function gameLoop(time = 0) {
@@ -241,6 +276,8 @@ async function startGame() {
   }
 
   if (animationId) cancelAnimationFrame(animationId);
+  ghostEnabled = ghostToggle.checked;
+  ghostToggle.disabled = true;
   board = emptyBoard(); bag = []; score = 0; lines = 0; level = 1;
   clearingLines = false; clearingRows = []; clearingStartedAt = 0;
   piece = takePiece(); nextPiece = takePiece();
@@ -258,12 +295,13 @@ async function finishGame() {
   cancelAnimationFrame(animationId);
   title.textContent = `Game over — ${score} points`;
   startButton.textContent = "Play again";
+  ghostToggle.disabled = false;
   overlay.classList.remove("hidden");
   try {
     const response = await fetch("/api/scores", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ score, lines, level }),
+      body: JSON.stringify({ score, lines, level, ghost_enabled: ghostEnabled }),
     });
     const result = await response.json();
     if (result.auth_required) {
@@ -274,13 +312,30 @@ async function finishGame() {
   }
 }
 
+function togglePause() {
+  if (!running || clearingLines) return;
+  paused = !paused;
+  title.textContent = "Paused";
+  overlay.classList.toggle("hidden", !paused);
+  startButton.style.display = paused ? "none" : "block";
+  if (!paused) lastTime = performance.now();
+}
+
+function performAction(action) {
+  if (!running || paused || clearingLines) return;
+  if (action === "left" && !collides(piece, -1)) piece.x--;
+  if (action === "right" && !collides(piece, 1)) piece.x++;
+  if (action === "down") moveDown(true);
+  if (action === "rotate") rotate();
+  if (action === "hard-drop") hardDrop();
+  needsRedraw = true;
+  draw();
+}
+
 document.addEventListener("keydown", event => {
   if (!running || clearingLines) return;
   if (event.code === "KeyP") {
-    paused = !paused;
-    title.textContent = "Paused";
-    overlay.classList.toggle("hidden", !paused);
-    startButton.style.display = paused ? "none" : "block";
+    togglePause();
     return;
   }
   if (paused) return;
@@ -297,6 +352,45 @@ document.addEventListener("keydown", event => {
   if (event.code === "ArrowUp") rotate();
   if (event.code === "Space") hardDrop();
   if (needsRedraw) draw();
+});
+
+ghostToggle.addEventListener("change", () => {
+  modeLabel.textContent = ghostToggle.checked ? "Ghost on" : "Classic";
+});
+
+touchButtons.forEach(button => {
+  let repeatTimer = null;
+  let repeatDelay = null;
+  const action = button.dataset.action;
+
+  const stopRepeating = () => {
+    clearTimeout(repeatDelay);
+    clearInterval(repeatTimer);
+    repeatDelay = null;
+    repeatTimer = null;
+    button.classList.remove("pressed");
+  };
+
+  button.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    button.classList.add("pressed");
+    if (action === "pause") togglePause();
+    else performAction(action);
+    if (["left", "right", "down"].includes(action)) {
+      repeatDelay = setTimeout(() => {
+        repeatTimer = setInterval(() => performAction(action), 80);
+      }, 220);
+    }
+  });
+  button.addEventListener("pointerup", stopRepeating);
+  button.addEventListener("pointercancel", stopRepeating);
+  button.addEventListener("lostpointercapture", stopRepeating);
+  button.addEventListener("click", event => {
+    if (event.detail !== 0) return;
+    if (action === "pause") togglePause();
+    else performAction(action);
+  });
 });
 
 document.addEventListener("visibilitychange", () => {

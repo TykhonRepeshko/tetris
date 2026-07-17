@@ -56,6 +56,24 @@ class TetrisAppTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.get_json()["ok"])
 
+    def test_score_records_and_displays_ghost_mode(self):
+        self.register()
+        response = self.client.post(
+            "/api/scores",
+            json={"score": 900, "lines": 5, "level": 1, "ghost_enabled": True},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Ghost on", self.client.get("/profile").data)
+        self.assertIn(b"Ghost on", self.client.get("/leaderboard").data)
+
+    def test_score_rejects_non_boolean_ghost_mode(self):
+        self.register()
+        response = self.client.post(
+            "/api/scores",
+            json={"score": 100, "lines": 0, "level": 1, "ghost_enabled": "yes"},
+        )
+        self.assertEqual(response.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()
